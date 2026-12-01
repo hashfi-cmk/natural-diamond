@@ -17,7 +17,7 @@
   .stage{position:sticky;top:0;height:100vh;overflow:hidden;background:#fff}
 
   /* ---- Hero: 7 full-bleed frames ---- */
-  #story{height:1150vh}
+  #story{height:1697vh}   /* hero 400 + fade 60 + chapter 1137 screens, plus one screen */
   /* Hero lives in its own fixed-ratio canvas (same coordinates as the chapter canvas) */
   .canvas.hc{opacity:1}
   .hl{position:absolute;left:0;right:0;top:9.264%;text-align:center;color:var(--wine);transform-origin:50% 0;will-change:transform,opacity}
@@ -32,7 +32,7 @@
 
   /* ---- Chapter: fixed-ratio canvas so positions match the reference ---- */
   .canvas{opacity:0;position:absolute;left:50%;top:50%;width:min(100vw,208.8vh);aspect-ratio:1900/910;transform:translate(-50%,-50%);container-type:inline-size}
-  .split{position:absolute;top:0;bottom:0;left:50%;right:0;background:#dcdde0;opacity:0;transition:opacity .8s ease}
+  .split{position:absolute;top:0;bottom:0;left:50%;right:0;background:#dcdde0;opacity:0;transform-origin:100% 50%;will-change:transform}
   .split.on{opacity:1}
   .t{position:absolute;white-space:nowrap;line-height:1;opacity:0;translate:0 2cqw;transition:opacity .7s ease,translate .7s ease}
   .t.on{opacity:1;translate:0 0}
@@ -65,9 +65,10 @@
   // Every image is declared once here so the standalone build can embed it once.
   const IMG={
     velvet:'assets/6.webp',
-    c16:'assets/16.webp', c17:'assets/17.webp', c18:'assets/18.webp', c19:'assets/19.png',
     ring:'assets/21.webp',
-    ringA:'assets/ring_a.webp', ringB:'assets/ring_b.webp', shadow:'assets/ring_shadow.png'
+    setting:'assets/story/setting.webp', stone:'assets/story/stone.webp', bronto:'assets/story/bronto.webp',
+    p_A1:'assets/story/A1.webp', p_A2:'assets/story/A2.webp', p_A4:'assets/story/A4.webp', p_A5:'assets/story/A5.webp', p_G:'assets/story/G.webp', p_F:'assets/story/F.webp', p_W:'assets/story/W.webp', p_Pa:'assets/story/Pa.webp', p_Pb:'assets/story/Pb.webp', p_Pc:'assets/story/Pc.webp', p_GS:'assets/story/GS.webp', p_TW:'assets/story/TW.webp', p_TR:'assets/story/TR.webp', p_BN:'assets/story/BN.webp',
+    ringSprite:'assets/ring_sprite.webp', shadow:'assets/ring_shadow.png'
   };
   const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
   const px=v=>(v/19)+'%', py=v=>(v/9.1)+'%';
@@ -94,60 +95,88 @@
   const shi=new Image(); shi.alt=''; shi.src=IMG.shadow; shi.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
   sh.appendChild(shi); hc.appendChild(sh);
 
-  // Ring: one HD sprite of 60 frames, drawn on a canvas and scrubbed by scroll. Frames 0-19 (assets/ring_a.webp) carry the
-  // ring from the top-down view into the front pose; frames 20-59 (assets/ring_b.webp) are the 360 spin. Both sheets are
-  // 10 columns of 440x560 cells (4x HD) with the ring centred in each cell, real alpha, and sharp stills at frames 0 and 20.
-  // Rebuild them from source/ with: node build-sprite.js
-  const INTRO=0.1;                              // share of the hero scroll used by frames 0-19
-  const RING={hd:4,cw:440,ch:560,cols:10,na:20,n:60};
+  // Ring: one sprite of 32 sharp frames (assets/ring_sprite.webp: 7 columns x 5 rows of 574x693 cells, 70% of the source size,
+  // never upscaled), drawn on a canvas and scrubbed by scroll. Frames 0-6 are the top-down ring lifting off the velvet, 7-9 the
+  // front pose, 10-19 the slow tilt into the turn, 20-30 the turn to edge-on (24-26) and back, 31 upright; each ring is centred
+  // in its cell, with real alpha. Rebuild it from source/ring_hd (order in order.json) with: node build-sprite.js
+  const RING={cw:574,ch:693,cols:7,n:32};
   const rc=document.createElement('canvas'); rc.className='ringc'; hc.appendChild(rc);
   const rctx=rc.getContext('2d');
-  const sheetA=new Image(), sheetB=new Image(); sheetA.src=IMG.ringA; sheetB.src=IMG.ringB;
+  const sheet=new Image(); sheet.src=IMG.ringSprite;
   const easeIO=t=>t*t*(3-2*t);
-  // Smooth (Hermite) curve through keyframes [[frame,value],...]: zero slope at both ends and at turning points.
+  // Smooth (Hermite) curve through keyframes [[x,value],...]: zero slope at both ends and at turning points.
   function makeSpline(pts){
     const n=pts.length, m=pts.map((p,i)=>{
       if(i===0||i===n-1) return 0;
       const s0=(p[1]-pts[i-1][1])/(p[0]-pts[i-1][0]), s1=(pts[i+1][1]-p[1])/(pts[i+1][0]-p[0]);
       return s0*s1<=0?0:(s0+s1)/2;
     });
-    return F=>{
-      F=clamp(F,pts[0][0],pts[n-1][0]); let i=0; while(i<n-2&&F>pts[i+1][0]) i++;
-      const x0=pts[i][0],y0=pts[i][1],x1=pts[i+1][0],y1=pts[i+1][1],h=x1-x0,t=(F-x0)/h,t2=t*t,t3=t2*t;
+    for(let i=0;i<n-1;i++){   // keep each piece monotone (Fritsch-Carlson), so a rising value never dips between keys
+      const h=pts[i+1][0]-pts[i][0], d=(pts[i+1][1]-pts[i][1])/h;
+      if(d===0){m[i]=0;m[i+1]=0;continue;}
+      const a=m[i]/d, b=m[i+1]/d, q=a*a+b*b;
+      if(q>9){const t=3/Math.sqrt(q); m[i]=t*a*d; m[i+1]=t*b*d;}
+    }
+    return X=>{
+      X=clamp(X,pts[0][0],pts[n-1][0]); let i=0; while(i<n-2&&X>pts[i+1][0]) i++;
+      const x0=pts[i][0],y0=pts[i][1],x1=pts[i+1][0],y1=pts[i+1][1],h=x1-x0,t=(X-x0)/h,t2=t*t,t3=t2*t;
       return (2*t3-3*t2+1)*y0+(t3-2*t2+t)*h*m[i]+(-2*t3+3*t2)*y1+(t3-t2)*h*m[i+1];
     };
   }
-  // Placement from the 4-panel storyboard (ring centre y and size in ref px; the ring is centred on the page in every
-  // panel). Frame 0: resting on the velvet (the 2000x950 design frame). 20: lifted, front pose. 40: tilted mid-spin.
-  // 59: upright where the sharp ring takes over. The velvet and its cast shadow slide down together as the ring rises.
-  const ringY=makeSpline([[0,616.4],[20,365.8],[40,418.9],[59,472]]);
-  const ringX=F=>949-2*F/59;
-  const kAt=makeSpline([[0,4.09],[20,4.21],[40,4.31],[59,4.94]]);   // ref px per source px (frame-0 ring is 106 px wide = 434)
-  const velvetDY=makeSpline([[0,0],[20,80],[40,206],[59,330]]);     // ref px the velvet has slid down
-  let curF=0;
-  function drawRing(F){
-    curF=F;
+  // Pacing comes from the 106-frame motion reference: R(r) is the hero scroll progress of reference frame r.
+  //   r 0-10   top-down, almost still          r 25-47  front pose, held, only a slow drift
+  //   r 10-25  gradual tilt into the front pose  r 47-60  tilt that starts the turn
+  //   r 60-77  quick turn to side-on and back to upright   r 77-105  upright, held
+  // The four storyboard stages sit at these times: resting on the velvet (r 0), lifted in the front pose (r 25), tilted
+  // mid-turn (r 60), upright where the sharp ring takes over (r 77+). Ring centre y and size are in ref px (the ring is centred
+  // on the page in every panel); the velvet and its cast shadow slide down with it.
+  const R=r=>r*0.964/105;
+  // Frames 11-18 (the slow tilt) are matched to the reference by ring shape (width/height): reference aspect .93 at r 51 down to
+  // .67 at r 59, so they play one per reference frame, as in the reference.
+  const frameAt=makeSpline([[R(0),0],[R(9),3],[R(12),4],[R(15),5],[R(18),6],[R(20),7],[R(25),8],[R(33),9],[R(48),9.7],[R(50.5),10],[R(51),11],[R(52),12],[R(53),13],[R(54),14],[R(55.3),15],[R(57),16],[R(58.3),17],[R(59),18],[R(60),19],[R(61),20],[R(62),21],[R(63),22],[R(64.2),23],[R(65),24],[R(66),25],[R(67),26],[R(68),27],[R(69),28],[R(70),29],[R(71),30],[R(75.5),31],[R(105),31]]);
+  const ringY=makeSpline([[0,616.4],[R(25),365.8],[R(47),365.8],[R(60),418.9],[R(77),472],[R(105),472]]);
+  const ringX=s=>949-2*clamp(s/R(77),0,1);
+  // ref px per sprite px: constant through the pose changes (the reference ring keeps one size), then a slow push-in while the
+  // ring is held upright, ending at the size of the sharp chapter ring
+  const kAt=makeSpline([[0,0.783],[R(77),0.783],[R(105),0.936]]);   // (the sprite is 70% of the source size: 0.548/0.7 and 0.655/0.7)
+  const velvetDY=makeSpline([[0,0],[R(25),80],[R(60),206],[R(77),330]]);   // ref px the velvet has slid down
+  let curS=0, dispF=null, tgtF=0, lastT=0, animOn=false;
+  const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The pose is not tied to scroll distance. The target is the nearest sharp frame, and the pose shown glides to it over about
+  // a third of a second (a timed dissolve), so every pose change plays smoothly and the ring is always crisp when scrolling stops.
+  // Position, size and the velvet still follow the scroll continuously.
+  function glide(now){
+    const dt=Math.min((now-lastT)/1000||0.016,0.1); lastT=now;
+    dispF+=(tgtF-dispF)*(calm?1:1-Math.exp(-dt/0.11));
+    if(Math.abs(tgtF-dispF)<0.003) dispF=tgtF;
+    drawRing(curS);
+    if(dispF!==tgtF) requestAnimationFrame(glide); else animOn=false;
+  }
+  function setRing(s){
+    curS=s; tgtF=Math.round(frameAt(s)); if(dispF===null) dispF=tgtF;
+    if(dispF!==tgtF){ if(!animOn){animOn=true; lastT=performance.now(); requestAnimationFrame(glide);} }
+    else drawRing(s);
+  }
+  function drawRing(s){
     const d=Math.min(window.devicePixelRatio||1,2), w=Math.round(hc.clientWidth*d), h=Math.round(hc.clientHeight*d);
     if(rc.width!==w||rc.height!==h){rc.width=w;rc.height=h;}
     const u=rc.width/1900; rctx.clearRect(0,0,rc.width,rc.height);
     rctx.imageSmoothingEnabled=true; rctx.imageSmoothingQuality='high';
-    const cx=ringX(F), cy=ringY(F);
+    const F=dispF, cx=ringX(s), cy=ringY(s), sc=kAt(s)*u;
     const f0=clamp(Math.floor(F),0,RING.n-2), fr=F-f0;
-    // Show one crisp frame, and dissolve to the next only in a narrow window around the halfway point (fr 0.42-0.58).
-    // Neighbouring poses differ, so a wide crossfade shows a ghosted double ring; a narrow one is only brief. The blend is
-    // (1-b)*A + b*B on premultiplied pixels ('lighter' adds them), so the ring is never see-through where both frames have ring.
-    const b=(()=>{const t=clamp((fr-0.42)/0.16,0,1);return t*t*(3-2*t);})();
+    // Dissolve from one sharp frame to the next while the pose glides. The blend is (1-b)*A + b*B on premultiplied pixels
+    // ('lighter' adds them), so the ring is never see-through where both frames have ring; at rest only one frame is drawn.
+    const b=fr*fr*(3-2*fr);
+    if(!sheet.complete||!sheet.naturalWidth) return;
     [[f0,1-b],[f0+1,b]].forEach(([i,a],k)=>{
       if(a<=0.001) return;
-      const img=i<RING.na?sheetA:sheetB; if(!img.complete||!img.naturalWidth) return;
-      const n=i<RING.na?i:i-RING.na, sx=(n%RING.cols)*RING.cw, sy=Math.floor(n/RING.cols)*RING.ch;
-      const s=kAt(i)/RING.hd*u, dw=RING.cw*s, dh=RING.ch*s;
+      const sx=(i%RING.cols)*RING.cw, sy=Math.floor(i/RING.cols)*RING.ch, dw=RING.cw*sc, dh=RING.ch*sc;
       rctx.globalCompositeOperation=k?'lighter':'source-over'; rctx.globalAlpha=a;
-      rctx.drawImage(img,sx,sy,RING.cw,RING.ch,cx*u-dw/2,cy*u-dh/2,dw,dh);
+      rctx.drawImage(sheet,sx,sy,RING.cw,RING.ch,cx*u-dw/2,cy*u-dh/2,dw,dh);
     });
     rctx.globalCompositeOperation='source-over'; rctx.globalAlpha=1;
   }
-  sheetA.onload=sheetB.onload=()=>drawRing(curF);
+  sheet.onload=()=>drawRing(curS);
 
   const cue=document.createElement('div'); cue.className='cue'; cue.innerHTML='Scroll now<br>v';
   hc.appendChild(cue);
@@ -157,7 +186,14 @@
   const split=document.getElementById('split');
   const els=[];
 
+  // The story plays on the timeline of the reference screen recording. T is seconds into that recording; the chapter's scroll
+  // progress maps linearly onto [T0,T1]. Words fade in and out on their own windows, and every photo follows the path measured
+  // from the recording: it enters from the right edge and leaves through the left edge.
+  const T0=0.8, T1=68.5;
+  const lerp=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+
   // Text: x/y are reference pixels on a 1900x910 canvas; a = anchor (l, r, c); size in canvas-width units.
+  // in=[t0,t1] fade-in window, out=[t0,t1] fade-out window (omit out to stay to the end).
   function txt(html,o){
     const d=document.createElement('div');
     d.className='t '+(o.f||'cin');
@@ -165,65 +201,66 @@
     d.style.left=px(o.x); d.style.top=py(o.y);
     d.style.fontSize=o.s+'cqw';
     d.style.transform='translate('+(o.a==='r'?'-100%':o.a==='c'?'-50%':'0')+',-50%)';
+    d.style.transition='none'; d.style.zIndex=3;   // layers: photos 1 (back), ring 2, text 3 (front)
     if(o.ls) d.style.letterSpacing=o.ls;
     if(o.lh) d.style.lineHeight=o.lh;
     canvas.appendChild(d);
-    els.push({el:d,sc:o.sc,type:'t'});
+    if(o.c) d.style.color=o.c;
+    els.push({el:d,type:'t',in:o.in,out:o.out,back:o.back});
+    return d;
   }
-  const ALL=[0,1,2,3,4,5];
-  txt('A TIMELESS LOVE',{x:950,y:62,a:'c',s:1.95,sc:ALL,ls:'.02em'});
-  txt('DIAMONDS BORN FROM THE EARTH',{x:950,y:104,a:'c',s:.85,sc:ALL,f:'jo',ls:'.03em'});
+  const hdr=[];
+  hdr.push(txt('A TIMELESS LOVE',{x:950,y:62,a:'c',s:1.95,ls:'.02em',in:[-2,-1],out:[52.0,52.6],back:[53.2,53.8]}));
+  hdr.push(txt('DIAMONDS BORN FROM THE EARTH',{x:950,y:104,a:'c',s:.85,f:'jo',ls:'.03em',in:[-2,-1],out:[52.0,52.6],back:[53.2,53.8]}));
 
-  txt('FROM',{x:698,y:540,a:'r',s:3.3,f:'jo',sc:[0,1,2],ls:'.06em'});
-  txt('SKETCH',{x:695,y:645,a:'r',s:5.8,sc:[0,1,2]});
-  txt('TO',{x:947,y:657,a:'c',s:4.6,sc:[2,3]});
-  txt('BRILLIANCE',{x:1205,y:645,a:'l',s:5.8,sc:[2]});
+  // page 1: from / sketch / to / brilliance
+  txt('FROM',{x:698,y:540,a:'r',s:3.3,f:'jo',ls:'.06em',in:[1.0,1.5],out:[11.6,12.4]});
+  txt('SKETCH',{x:695,y:645,a:'r',s:5.8,in:[1.5,2.0],out:[11.9,12.9]});
+  txt('TO',{x:947,y:657,a:'c',s:4.6,in:[4.0,4.5],out:[12.9,13.4]});
+  txt('BRILLIANCE',{x:1205,y:645,a:'l',s:5.8,in:[4.5,5.0],out:[13.1,13.6]});
 
-  txt('POLISHED',{x:652,y:650,a:'r',s:5.2,sc:[3]});
-  txt('PERFECTION',{x:1215,y:650,a:'l',s:5.2,sc:[3]});
+  // page 2: polished / to / perfection, then out one by one
+  txt('POLISHED',{x:652,y:650,a:'r',s:5.2,in:[13.4,14.0],out:[17.5,18.0]});
+  txt('TO',{x:947,y:657,a:'c',s:4.6,in:[15.3,15.8],out:[17.7,18.2]});
+  txt('PERFECTION',{x:1215,y:650,a:'l',s:5.2,in:[16.7,17.2],out:[17.9,18.4]});
 
-  txt('SET',{x:682,y:530,a:'r',s:7,sc:[4]});
-  txt('BY',{x:952,y:535,a:'c',s:4.6,sc:[4]});
-  txt('HAND',{x:1222,y:510,a:'l',s:6.8,sc:[4]});
-  txt('BY MASTER ARTISANS',{x:1222,y:607,a:'l',s:1.9,f:'jo',sc:[4],ls:'.02em'});
+  // page 3: set / by / hand + by master artisans
+  txt('SET',{x:682,y:530,a:'r',s:7,in:[19.7,20.3],out:[24.0,24.5]});
+  txt('BY',{x:952,y:535,a:'c',s:4.6,in:[20.9,21.4],out:[24.6,25.1]});
+  txt('HAND',{x:1222,y:510,a:'l',s:6.8,in:[21.9,22.5],out:[25.2,25.8]});
+  txt('BY MASTER ARTISANS',{x:1222,y:607,a:'l',s:1.9,f:'jo',ls:'.02em',in:[22.3,22.8],out:[25.2,25.8]});
 
-  txt('IT TOOK',{x:660,y:303,a:'r',s:4,f:'jo',sc:[5],ls:'.06em'});
-  txt('100',{x:665,y:475,a:'r',s:15,sc:[5]});
-  txt('TO',{x:944,y:503,a:'c',s:5,sc:[5]});
-  txt('200',{x:1225,y:470,a:'l',s:15,sc:[5]});
-  txt('HOURS OF PURE<br>MASTERY',{x:1222,y:708,a:'l',s:3.7,f:'jo',sc:[5],ls:'.06em',lh:'1.25'});
+  // page 4: it took 100 to 200 hours of pure mastery
+  txt('IT TOOK',{x:660,y:303,a:'r',s:4,f:'jo',ls:'.06em',in:[25.8,26.3],out:[36.8,37.5]});
+  txt('100',{x:665,y:475,a:'r',s:15,in:[28.0,29.0],out:[37.0,37.7]});
+  txt('TO',{x:944,y:503,a:'c',s:5,in:[30.2,30.7],out:[37.1,37.8]});
+  txt('200',{x:1225,y:470,a:'l',s:15,in:[30.9,31.6],out:[37.2,37.9]});
+  txt('HOURS OF PURE<br>MASTERY',{x:1222,y:708,a:'l',s:3.7,f:'jo',ls:'.06em',lh:'1.25',in:[33.0,33.6],out:[37.6,38.3]});
 
-  // Crop a region (x,y,w,h in reference px) out of a source screenshot (iw x ih px).
-  function crop(src,c,iw,ih){
-    const w=document.createElement('div');
-    const i=new Image(); i.alt=''; i.src=src;
-    i.style.width=(iw/c.w*100)+'%'; i.style.height=(ih/c.h*100)+'%';
-    i.style.left=(-c.x/c.w*100)+'%'; i.style.top=(-c.y/c.h*100)+'%';
-    w.appendChild(i);
-    return w;
-  }
-  // Photos: pos[scene] = [x,y] in reference px. Missing scene = hidden. Moving between scenes animates left/top.
-  function photo(src,c,w,pos,multiply){
-    const d=crop(src,c,1900,910);
-    d.className='ph'+(multiply?' multiply':'');
-    d.style.width=px(w); d.style.aspectRatio=c.w+'/'+c.h;
-    const first=pos[Math.min(...Object.keys(pos).map(Number))];
-    d.style.left=px(first[0]); d.style.top=py(first[1]);
-    canvas.appendChild(d);
-    els.push({el:d,pos,type:'p',w});
-  }
-  photo(IMG.c16,{x:326,y:117,w:350,h:233},350,{0:[1418,120],1:[326,117],2:[326,122]});
-  photo(IMG.c16,{x:1115,y:232,w:272,h:196},272,{0:[1760,235],1:[1115,232],2:[1115,237]});
-  photo(IMG.c16,{x:440,y:768,w:415,h:142},415,{1:[440,768],2:[-64,773]});
-  photo(IMG.c16,{x:1240,y:720,w:285,h:190},285,{0:[1830,760],1:[1240,720],2:[350,727]},true);
-  photo(IMG.c17,{x:1587,y:724,w:310,h:184},310,{2:[1587,724]});
-  photo(IMG.c18,{x:59,y:120,w:413,h:412},413,{3:[59,120]});
-  photo(IMG.c18,{x:1214,y:783,w:549,h:132},549,{3:[1214,783]});
-  photo(IMG.c19,{x:524,y:147,w:215,h:322},215,{4:[524,147]});
-  photo(IMG.c19,{x:437,y:713,w:300,h:194},300,{4:[437,713]});
+  // page 5: the grey panel has grown to the full screen and left; the ring is big again with a line over it
+  txt('YOU\'VE SEEN THE SHIMMER,<br>THE SHEER ARTISTRY',{x:937,y:608,a:'c',s:2.85,f:'jo',ls:'.11em',lh:'1.2',in:[40.3,40.9],out:[43.0,43.6]});
+  // page 6: the question, then the ring rises from the bottom
+  txt('DO YOU THINK THAT\'S<br>THE WHOLE STORY?',{x:950,y:455,a:'c',s:4.1,f:'jo',ls:'.01em',lh:'1.12',in:[44.4,45.0],out:[46.6,47.2]});
+
+  // page 7: NOPE! on the wine panel, behind the diamond; then the two lines
+  txt('NOPE!',{x:947,y:403,a:'c',s:15.2,ls:'.03em',c:'#f0cfe0',in:[56.6,57.2],out:[60.0,60.6]});
+  txt('IT\'S OLDER THAN TIME,',{x:949,y:703,a:'c',s:2.85,f:'jo',ls:'.11em',in:[58.0,58.6],out:[59.8,60.3]});
+  txt('EVEN OLDER THAN DINOSAURS',{x:945,y:705,a:'c',s:2.85,f:'jo',ls:'.11em',c:'rgba(255,255,255,.55)',in:[60.6,61.2],out:[65.8,66.6]});
+
+  // Photos, cut from the reference recording (assets/story). Each track is [[t, x],...]: the left edge (reference px) over time,
+  // always moving right to left, starting at 1900 (just off the right edge) and ending at -w (just off the left edge).
+  const TR={"A1":{"y":122,"w":351,"h":233,"k":[[1.32,1900],[1.5,1752],[1.6,1744],[1.7,1744],[1.8,1504],[2.1,1504],[2.2,1312],[2.3,992],[2.4,992],[2.8,616],[2.9,432],[3,360],[3.1,360],[3.2,344],[4,344],[4.1,336],[4.9,336],[5,320],[7.5,320],[7.6,288],[7.7,264],[7.8,256],[7.9,256],[8,248],[8.1,248],[8.2,232],[8.5,-192],[8.6,-232],[8.72,-351]]},"A2":{"y":237,"w":294,"h":196,"k":[[1.53,1900],[1.8,1736],[2.1,1736],[2.2,1632],[2.3,1456],[2.4,1456],[2.5,1408],[2.6,1352],[2.7,1352],[2.8,1248],[2.9,1144],[3,1112],[3.1,1104],[4,1104],[4.1,1096],[4.9,1096],[5,1088],[7.5,1088],[7.7,520],[7.8,448],[7.9,424],[8,408],[8.1,408],[8.2,376],[8.3,240],[8.4,-48],[8.5,-200],[8.55,-294]]},"A4":{"y":773,"w":415,"h":137,"k":[[2.07,1900],[2.2,1648],[2.3,1208],[2.4,1208],[2.5,1072],[2.6,904],[2.7,904],[2.8,592],[2.9,296],[3,184],[3.1,176],[3.2,160],[4,160],[4.1,112],[4.2,88],[4.8,88],[4.9,64],[5,0],[5.1,-104],[5.59,-415]]},"A5":{"y":720,"w":285,"h":190,"k":[[1.35,1900],[1.5,1808],[1.7,1808],[1.8,1680],[2.1,1680],[2.2,1289],[2.8,1289],[2.9,1280],[3,1258],[6.2,1258],[9.29,-285]]},"G":{"y":724,"w":371,"h":186,"k":[[3.91,1900],[4.1,1784],[4.2,1760],[4.8,1760],[4.9,1712],[5,1584],[5.1,1536],[5.2,1400],[5.3,1344],[5.4,1320],[5.5,1312],[5.7,1312],[5.8,1288],[5.9,1288],[6,1256],[6.2,1256],[6.3,1248],[6.4,1208],[6.5,1128],[6.6,1080],[6.7,1056],[6.8,1048],[7.5,1048],[7.6,1008],[7.7,976],[7.8,968],[7.9,968],[8,960],[8.1,960],[8.2,936],[8.3,824],[8.4,584],[8.5,456],[8.6,408],[8.7,304],[8.8,200],[8.9,168],[9,152],[9.1,152],[9.2,144],[9.7,144],[9.8,80],[9.9,-80],[10,-240],[10.1,-256],[10.2,-371]]},"F":{"y":0,"w":500,"h":334,"k":[[7.54,1900],[7.8,1744],[8.1,1744],[8.2,1728],[8.3,1584],[8.4,1288],[8.5,1120],[8.6,1064],[8.7,928],[8.8,808],[8.9,768],[9,744],[9.1,744],[9.2,736],[9.7,736],[9.8,648],[9.9,416],[10,208],[10.1,128],[10.2,104],[10.3,96],[10.4,88],[10.5,80],[10.6,0],[10.7,-112],[10.8,-176],[10.9,-208],[11,-208],[11.1,-264],[11.2,-320],[11.3,-352],[11.8,-352],[12.1,-500]]},"W":{"y":725,"w":680,"h":185,"k":[[8.02,1900],[8.4,1592],[8.5,1480],[8.6,1440],[8.7,1352],[8.8,1280],[8.9,1248],[9,1240],[9.1,1232],[9.7,1232],[9.8,1144],[9.9,928],[10,720],[10.1,648],[10.2,624],[10.3,616],[10.4,608],[10.5,600],[10.6,520],[10.7,416],[10.8,360],[10.9,328],[11,328],[11.1,272],[11.2,216],[11.3,168],[11.4,160],[11.5,152],[11.8,152],[11.9,-112],[12,-304],[12.1,-408],[12.2,-408],[12.48,-680]]},"Pa":{"y":120,"w":407,"h":412,"k":[[15.25,1900],[15.4,1768],[15.5,1680],[15.6,1560],[15.7,1504],[15.8,1416],[15.9,1352],[16,1312],[16.1,1248],[16.2,1240],[16.6,1240],[16.7,1008],[16.8,872],[16.9,768],[17,304],[17.1,256],[17.2,160],[17.3,96],[17.4,72],[17.5,72],[17.6,-72],[17.7,-72],[18.37,-407]]},"Pb":{"y":0,"w":401,"h":350,"k":[[16.69,1900],[16.8,1688],[16.9,1592],[17,1168],[17.1,1128],[17.2,1040],[17.3,976],[17.4,960],[17.5,960],[17.6,760],[17.7,760],[17.8,264],[17.9,264],[18,0],[18.1,-168],[18.26,-401]]},"Pc":{"y":783,"w":550,"h":127,"k":[[16.66,1900],[16.8,1728],[16.9,1696],[17,1384],[17.1,1352],[17.2,1280],[17.3,1240],[17.4,1224],[17.5,1224],[17.6,984],[17.7,984],[17.8,336],[17.9,336],[18,-16],[18.1,-232],[18.27,-550]]},"GS":{"y":698,"w":632,"h":212,"k":[[19.53,1900],[20.1,1560],[20.2,1480],[20.3,1440],[20.4,1424],[20.5,1416],[20.8,1416],[20.9,1336],[21,1296],[21.1,1224],[21.2,1176],[21.3,1112],[21.4,1064],[21.5,1056],[21.6,1048],[21.8,1048],[21.9,992],[22,896],[22.1,712],[22.2,632],[22.3,568],[22.4,568],[22.5,448],[22.6,384],[22.7,360],[22.8,352],[22.9,336],[23,272],[23.1,128],[23.4,128],[24.92,-632]]},"TW":{"y":213,"w":316,"h":210,"k":[[20.07,1900],[20.3,1760],[20.4,1736],[20.5,1736],[20.6,1728],[20.8,1728],[20.9,1656],[21,1608],[21.1,1536],[21.2,1488],[21.3,1424],[21.4,1376],[21.5,1368],[21.6,1360],[21.8,1360],[21.9,1304],[22,1208],[22.1,1024],[22.2,944],[23,584],[23.1,440],[23.4,440],[23.5,-200],[23.55,-316]]},"TR":{"y":149,"w":258,"h":322,"k":[[22.21,1900],[22.5,1728],[22.6,1656],[22.7,1632],[22.8,1624],[22.9,1616],[23,1544],[23.1,1400],[23.4,1400],[23.6,632],[23.7,528],[23.8,496],[23.9,488],[24.1,488],[24.2,456],[24.3,424],[24.4,344],[24.5,312],[24.6,248],[24.7,208],[24.8,200],[24.9,192],[25.1,192],[25.2,176],[25.3,176],[25.4,104],[25.6,104],[26.32,-258]]},"BN":{"y":715,"w":445,"h":195,"k":[[22.19,1900],[22.4,1752],[22.5,1640],[22.6,1568],[22.7,1544],[22.8,1536],[22.9,1520],[23,1456],[23.1,1312],[23.4,1312],[23.5,672],[23.6,544],[23.7,432],[23.8,408],[23.9,400],[24,392],[24.1,392],[24.2,368],[24.3,336],[24.4,248],[24.5,224],[24.6,160],[24.7,120],[24.8,104],[25.1,104],[25.2,88],[25.3,88],[25.4,8],[25.6,8],[26.51,-445]]}};
+  Object.keys(TR).forEach(n=>{
+    const o=TR[n], d=document.createElement('div');
+    d.className='pht'+(n==='A5'?' multiply':'');
+    d.style.cssText='position:absolute;z-index:1;overflow:hidden;visibility:hidden;left:'+px(1900)+';top:'+py(o.y)+';width:'+px(o.w)+';height:'+py(o.h);
+    const i=new Image(); i.alt=''; i.src=IMG['p_'+n]; i.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;max-width:none';
+    d.appendChild(i); canvas.appendChild(d);
+    els.push({el:d,type:'p',k:o.k});
+  });
 
   // The ring (clean asset, 1125x2000)
-  const ring=document.createElement('div'); ring.className='ring';
+  const ring=document.createElement('div'); ring.className='ring'; ring.style.mixBlendMode='normal'; ring.style.zIndex=2;   // real alpha: the ring sits solidly in front of the photos
   const ri=new Image(); ri.alt='Ring'; ri.src=IMG.ring;
   const RC={x:190,y:262,w:735,h:958}, RW=1125, RH=2000;
   ri.style.width=(RW/RC.w*100)+'%'; ri.style.height=(RH/RC.h*100)+'%';
@@ -231,19 +268,96 @@
   ring.appendChild(ri); canvas.appendChild(ring);
   const RP={ big:{x:706,y:158,w:482,h:628}, small:{x:755,y:150,w:385,h:502} };
 
-  function setScene(n){
-    split.classList.toggle('on',n===5);
+  // The last pages: the ring rises from the bottom and zooms in, the diamond lifts out of its setting and grows to fill the screen.
+  // 'setting' is the empty setting taken from the design frame (ref px 690,628, 520x282); 'stone' is the loose diamond (aspect 1914:1312).
+  const setting=document.createElement('div'); setting.style.cssText='position:absolute;z-index:2;opacity:0;pointer-events:none;left:'+px(690)+';top:'+py(628)+';width:'+px(520)+';height:'+py(282);
+  const sgi=new Image(); sgi.alt=''; sgi.src=IMG.setting; sgi.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
+  setting.appendChild(sgi); canvas.appendChild(setting);
+  const stone=document.createElement('div'); stone.style.cssText='position:absolute;z-index:4;opacity:0;pointer-events:none';
+  const sti=new Image(); sti.alt=''; sti.src=IMG.stone; sti.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
+  stone.appendChild(sti); canvas.appendChild(stone);
+  const ease3=t=>t*t*(3-2*t);
+  const wine=document.createElement('div');
+  wine.style.cssText='position:absolute;left:0;right:0;top:0;bottom:0;background:#5d2b3b;transform:translateY(-100%);will-change:transform';
+  split.parentNode.insertBefore(wine,split.nextSibling);
+  // The brontosaurus (assets/story/bronto.webp, 1679x937, background keyed out) walks from the right edge to the left, behind the
+  // diamond and the words. Its size and path come from the design frames: 1612 ref px wide (0.96 of the file), feet at y 820.
+  const bronto=document.createElement('div');
+  bronto.style.cssText='position:absolute;z-index:2;visibility:hidden;pointer-events:none;top:'+py(33)+';width:'+px(1612)+';height:'+py(1612*937/1679);
+  const bri=new Image(); bri.alt=''; bri.src=IMG.bronto; bri.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
+  bronto.appendChild(bri); canvas.appendChild(bronto);
+
+  // Draw the whole story at recording time T.
+  let ringSmall=null, panelOn=null;
+  function playStory(T){
     els.forEach(o=>{
-      if(o.type==='t'){ o.el.classList.toggle('on',o.sc.includes(n)); }
-      else{
-        const p=o.pos[n];
-        if(p){ o.el.style.left=px(p[0]); o.el.style.top=py(p[1]); o.el.classList.add('on'); }
-        else { o.el.classList.remove('on'); }
+      if(o.type==='t'){
+        const ain=lerp(T,o.in[0],o.in[1]), aout=o.out?lerp(T,o.out[0],o.out[1]):0;
+        let a=ain*(1-aout); if(o.back) a=Math.max(a,lerp(T,o.back[0],o.back[1]));
+        o.el.style.opacity=a.toFixed(3);
+        o.el.style.translate='0 '+((1-ain)*2).toFixed(2)+'cqw';
+      } else {
+        const k=o.k;
+        if(T<=k[0][0]||T>=k[k.length-1][0]){ o.el.style.visibility='hidden'; return; }
+        let j=0; while(j<k.length-2&&T>k[j+1][0]) j++;
+        const x=k[j][1]+(k[j+1][1]-k[j][1])*lerp(T,k[j][0],k[j+1][0]);
+        o.el.style.visibility='visible'; o.el.style.left=px(x);
       }
     });
-    const r=n===5?RP.small:RP.big;
-    ring.style.left=px(r.x); ring.style.top=py(r.y); ring.style.width=px(r.w); ring.style.height=py(r.h);
-    ring.classList.add('on');
+    // ring: small from "IT TOOK" on, big again for the shimmer page, then it leaves, rises from below, zooms in and gives up its stone
+    if(T<45.4){
+      const small=(T>=25.6&&T<39.6);
+      if(small!==ringSmall){ ringSmall=small; const r=small?RP.small:RP.big;
+        ring.style.left=px(r.x); ring.style.top=py(r.y); ring.style.width=px(r.w); ring.style.height=py(r.h); ring.classList.add('on'); }
+      ring.style.opacity=T<43.4?1:1-lerp(T,43.4,44.0);
+    } else {
+      ringSmall=null;
+      const rise=ease3(lerp(T,45.4,46.8)), zoom=ease3(lerp(T,47.3,48.2));
+      const s=1.44+(1.73-1.44)*zoom;                          // zoom about the top centre of the page, as in the design frames
+      const top=43+318*s+(1-rise)*(940-(43+318*1.44));         // rising from below the bottom edge
+      ring.style.transition='none';
+      ring.style.left=px(950-241*s); ring.style.top=py(top); ring.style.width=px(482*s); ring.style.height=py(628*s);
+      ring.style.opacity=(1-lerp(T,48.8,49.1)).toFixed(3);
+    }
+    if(T<45.4) ring.style.transition='';
+    // the empty setting replaces the ring while the diamond lifts out
+    setting.style.opacity=(lerp(T,48.8,49.1)*(1-lerp(T,50.6,51.0))).toFixed(3);
+    // the diamond: starts in the ring, lifts out, fills the screen, returns, then shrinks and settles in the middle
+    {
+      const K=[[48.8,300,950,605],[50.0,367,948,253],[50.6,367,948,253],[51.4,367,948,192],[52.0,367,948,192],[52.8,213,950,333],[53.4,213,950,333],[54.4,213,950,394],[999,213,950,394]];   // lift out -> rises a little (setting gone) -> shrinks as the header dips -> settles lower
+      let j=0; while(j<K.length-2&&T>K[j+1][0]) j++;
+      const e=ease3(lerp(T,K[j][0],K[j+1][0])), A=K[j], B=K[j+1];
+      const w=A[1]+(B[1]-A[1])*e, cx=A[2]+(B[2]-A[2])*e, top=A[3]+(B[3]-A[3])*e, h=w*1312/1914;
+      stone.style.left=px(cx-w/2); stone.style.top=py(top); stone.style.width=px(w); stone.style.height=py(h);
+      stone.style.opacity=lerp(T,48.8,49.1).toFixed(3);
+    }
+    // the brontosaurus: image left edge goes 1900 -> -1650 between T 61.6 and 68.0 (head at x 1611 / 406 / -630 in the three frames)
+    {
+      const wp=lerp(T,61.6,68.0);
+      if(wp<=0||wp>=1){ bronto.style.visibility='hidden'; }
+      else{
+        bronto.style.visibility='visible';
+        bronto.style.left=px(1900-3550*wp);
+        bronto.style.top=py(33+5*Math.sin(T*10.5));   // a small step bob
+      }
+    }
+    // the wine panel drops from the top to 63% of the page (T 55.4-56.2), then fills it (60.0-60.8); the header turns white on it
+    {
+      const st=wine.parentElement, SH=st.clientHeight, cr=canvas.getBoundingClientRect(), sr=st.getBoundingClientRect();
+      const part=(cr.top-sr.top)+573*(cr.width/1900);
+      const p1=ease3(lerp(T,55.4,56.2)), p2=ease3(lerp(T,60.0,60.8));
+      const edge=p1*part+p2*(SH-part);
+      wine.style.transform='translateY('+(edge-SH).toFixed(1)+'px)';
+      const hw=ease3(lerp(T,55.4,56.2)), mix=(a,b)=>Math.round(a+(b-a)*hw);
+      hdr.forEach(h=>{ h.style.color='rgb('+mix(93,255)+','+mix(43,255)+','+mix(59,255)+')'; });
+    }
+    // grey panel: slides in from the right edge (T 32.4-33.2), grows to the full screen (37.0-37.9), then slides out to the left (38.4-39.2)
+    {
+      const W=split.parentElement.clientWidth;
+      const pin=ease3(lerp(T,32.4,33.2)), pgrow=ease3(lerp(T,37.0,37.9)), pout=ease3(lerp(T,38.4,39.2));
+      split.style.transition='none'; split.style.opacity=1;
+      split.style.transform='translateX('+(((1-pin)*W/2)-pout*W).toFixed(1)+'px) scaleX('+(1+pgrow).toFixed(4)+')';
+    }
   }
 
   /* ---------- Scroll ---------- */
@@ -258,20 +372,17 @@
 
   const story=document.getElementById('story');
   const prog=el=>{const r=el.getBoundingClientRect();return clamp(-r.top/(el.offsetHeight-innerHeight),0,1)};
-  // Scroll budget (in screens): hero 400, crossfade 60, chapter 590  ->  total 1050
-  const H_END=400/1050, FADE=60/1050;
-  let lastS=-1,tick=false;
+  // Scroll budget (in screens): hero 400, crossfade 60, chapter 1137  ->  total 1597
+  const H_END=400/1597, FADE=60/1597;
+  let tick=false;
   const ease=t=>t*t*(3-2*t);
   function update(){
     const P=prog(story);
     const hp0=clamp(P/H_END,0,1);
-    const ip=clamp(hp0/INTRO,0,1);                 // intro progress (top-down -> front pose)
-    const hp=clamp((hp0-INTRO)/(1-INTRO),0,1);    // the original hero timeline, after the intro
-    const ie=ease(ip);
+    const hp=clamp((hp0-0.1)/0.9,0,1);             // hero progress after the lift-off; used for the sharp-ring handoff
 
-    // ring: frames 0-19 play over the intro (top-down -> front pose), then the 40-frame spin (frame 20 = first spin frame)
-    const F=hp0<INTRO?20*ie:20+ease(clamp((hp-0.03)/0.93,0,1))*39;
-    drawRing(F);
+    // ring: all four stages (position, size, velvet slide, sprite frame) follow the hero scroll progress
+    setRing(hp0);
 
     // headline shrinks up into a small header as the ring rises into the space it leaves (storyboard panel 2);
     // subline fades; "Scroll now" cue fades as soon as scrolling starts
@@ -281,25 +392,25 @@
     cue.style.opacity=1-clamp(hp0/0.02,0,1);
 
     // velvet and its cast shadow slide down together with the ring's progress, gone by the end of the spin
-    const vdy=velvetDY(F)*hc.clientWidth/1900, vfade=1-clamp((F-44)/10,0,1);
+    const vdy=velvetDY(hp0)*hc.clientWidth/1900, vfade=1-clamp((hp0-R(62))/(R(77)-R(62)),0,1);
     vel.style.transform=sh.style.transform='translateY('+vdy+'px)'; vel.style.opacity=sh.style.opacity=vfade;
 
     // crossfade into the chapter: hero text goes first, then the ring hands over to the sharp one
     const x=clamp((P-H_END)/FADE,0,1);
     hl.style.opacity=1-clamp(x*3,0,1);
-    const sharp=clamp((hp-0.72)/0.2,0,1);   // blurry sprite -> sharp ring over the last ~28% of the hero
+    const sharp=0;   // the sprite frames are sharp now, so there is no blurry-to-sharp ring handoff (sring stays hidden)
     sring.style.opacity=sharp*(1-x);
     rc.style.opacity=(1-sharp)*(1-x);
     hc.style.visibility=x>=1?'hidden':'visible';
     canvas.style.opacity=x>=1?'1':String(x);
     // chapter scenes
-    const cp=clamp((P-H_END-FADE)/(1-H_END-FADE),0,1), cs=Math.min(5,Math.floor(cp*6));
-    if(cs!==lastS){setScene(cs);lastS=cs}
+    const cp=clamp((P-H_END-FADE)/(1-H_END-FADE),0,1);
+    playStory(T0+cp*(T1-T0));
     tick=false;
   }
   addEventListener('scroll',()=>{if(!tick){requestAnimationFrame(update);tick=true}},{passive:true});
   addEventListener('resize',update);
-  setScene(0); update();
+  playStory(T0); update();
 })();
 </script>
 </body>

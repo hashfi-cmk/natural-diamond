@@ -1,0 +1,4 @@
+{
+  "note": "Playback order. ring_NN = image 18+NN. 30-34: top-down ring lifting off the velvet. 38-46: slow tilt from the front pose. 48-56: the turn to edge-on and back. 57 is a copy of 25 and 59 of 58; 47 is a copy of 46 and is skipped. ring_11 (image 29) is not used (faint blue haze). Consecutive identical files are merged automatically.",
+  "order": ["ring_00.webp","ring_12.webp","ring_13.webp","ring_14.webp","ring_15.webp","ring_16.webp","ring_01.webp","ring_02.webp","ring_03.webp","ring_04.webp","ring_05.webp","ring_20.webp","ring_21.webp","ring_22.webp","ring_23.webp","ring_24.webp","ring_25.webp","ring_26.webp","ring_27.webp","ring_28.webp","ring_06.webp","ring_30.webp","ring_31.webp","ring_32.webp","ring_33.webp","ring_34.webp","ring_35.webp","ring_36.webp","ring_37.webp","ring_38.webp","ring_39.webp","ring_40.webp","ring_41.webp","ring_08.webp","ring_09.webp","ring_10.webp"]
+}
