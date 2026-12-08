@@ -17,7 +17,7 @@
   .stage{position:sticky;top:0;height:100vh;overflow:hidden;background:#fff}
 
   /* ---- Hero: 7 full-bleed frames ---- */
-  #story{height:2371vh}   /* hero 400 + fade 60 + chapter 1811 screens, plus one screen */
+  #story{height:13493vh}   /* hero 400x3 = 1200 + crossfade 60x3 = 180 + chapter 12013 screens, plus one screen. Only the length changes, not the timing. */
   /* Hero lives in its own fixed-ratio canvas (same coordinates as the chapter canvas) */
   .canvas.hc{opacity:1}
   .hl{position:absolute;left:0;right:0;top:9.264%;text-align:center;color:var(--wine);transform-origin:50% 0;will-change:transform,opacity}
@@ -46,7 +46,6 @@
   .ring.on{opacity:1}
   .multiply{mix-blend-mode:multiply}
 
-  footer{padding:36px 24px;text-align:center;font-size:14px;color:#777;border-top:1px solid #eee;background:#fff}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -59,7 +58,6 @@
   <div class="stage" id="heroStage"><div class="split" id="split"></div><div class="canvas hc" id="hc"></div><div class="canvas" id="canvas"></div></div>
 </section>
 
-<footer>© Natural Diamond. Prototype for design study.</footer>
 
 <script>
 (function(){
@@ -67,7 +65,7 @@
   const IMG={
     velvet:'assets/6.webp',
     ring:'assets/21.webp',
-    setting:'assets/story/setting.webp', stone:'assets/story/stone.webp', bronto:'assets/story/bronto.webp', earth:'assets/story/earth.webp', lava:'assets/story/lava.webp', lavaglow:'assets/story/lavaglow.webp', rock:'assets/story/rock.webp', rockL:'assets/story/rockL.webp', rockR:'assets/story/rockR.webp',
+    setting:'assets/story/setting.webp', stone:'assets/story/stone.webp', bronto:'assets/story/bronto.webp', rockspr:'assets/story/rock_sprite.webp', kimspr:'assets/story/kim_sprite.webp', rings:'assets/story/rings.webp', earth:'assets/story/earth.webp', lava:'assets/story/lava.webp', lavaglow:'assets/story/lavaglow.webp', rock:'assets/story/rock.webp', rockL:'assets/story/rockL.webp', rockR:'assets/story/rockR.webp',
     p_A1:'assets/story/A1.webp', p_A2:'assets/story/A2.webp', p_A4:'assets/story/A4.webp', p_A5:'assets/story/A5.webp', p_G:'assets/story/G.webp', p_F:'assets/story/F.webp', p_W:'assets/story/W.webp', p_Pa:'assets/story/Pa.webp', p_Pb:'assets/story/Pb.webp', p_Pc:'assets/story/Pc.webp', p_GS:'assets/story/GS.webp', p_TW:'assets/story/TW.webp', p_TR:'assets/story/TR.webp', p_BN:'assets/story/BN.webp',
     ringSprite:'assets/ring_sprite.webp', shadow:'assets/ring_shadow.png'
   };
@@ -197,7 +195,7 @@
   // The story plays on the timeline of the reference screen recording. T is seconds into that recording; the chapter's scroll
   // progress maps linearly onto [T0,T1]. Words fade in and out on their own windows, and every photo follows the path measured
   // from the recording: it enters from the right edge and leaves through the left edge.
-  const T0=0.8, T1=108.6;
+  const T0=0.8, T1=143.8;
   const lerp=(t,a,b)=>clamp((t-a)/(b-a),0,1);
 
   // Text: x/y are reference pixels on a 1900x910 canvas; a = anchor (l, r, c); size in canvas-width units.
@@ -215,12 +213,12 @@
     if(o.lh) d.style.lineHeight=o.lh;
     (o.p||canvas).appendChild(d); if(o.w) fits.push({d,w:o.w});
     if(o.c) d.style.color=o.c;
-    els.push({el:d,type:'t',in:o.in,out:o.out,back:o.back,sl:o.sl});
+    els.push({el:d,type:'t',in:o.in,out:o.out,back:o.back,gone:o.gone,ret:o.ret,sl:o.sl});
     return d;
   }
   const hdr=[];
-  hdr.push(txt('A TIMELESS LOVE',{x:950,y:62,a:'c',s:1.95,ls:'.02em',in:[-2,-1],out:[52.0,52.6],back:[53.2,53.8]}));
-  hdr.push(txt('DIAMONDS BORN FROM THE EARTH',{x:950,y:104,a:'c',s:.85,f:'jo',ls:'.03em',in:[-2,-1],out:[52.0,52.6],back:[53.2,53.8]}));
+  hdr.push(txt('A TIMELESS LOVE',{x:950,y:62,a:'c',s:1.95,ls:'.02em',in:[-2,-1],out:[52.0,52.6],back:[53.2,53.8],gone:[126.8,127.4],ret:[141.6,142.2]}));
+  hdr.push(txt('DIAMONDS BORN FROM THE EARTH',{x:950,y:104,a:'c',s:.85,f:'jo',ls:'.03em',in:[-2,-1],out:[52.0,52.6],back:[53.2,53.8],gone:[126.8,127.4],ret:[140.2,140.8]}));
 
   // page 1: from / sketch / to / brilliance
   txt('FROM',{x:698,y:540,a:'r',s:3.3,f:'jo',ls:'.06em',in:[1.0,1.5],out:[11.6,12.4]});
@@ -283,8 +281,46 @@
   txt('45.000',{x:535,y:440,a:'l',s:9,f:'cin',w:575,c:W1,in:[100.0,100.6],out:[102.2,102.8]});
   txt('ATMOSPHERIC PRESSURE',{x:408,y:575,a:'l',s:2.9,f:'gs',w:670,c:W1,in:[100.6,101.2],out:[102.2,102.8]});
   // page 13: kimberlite
-  txt('FOUND IN THE HEART OF VOLCANIC ROCK CALLED',{x:351,y:277,a:'l',s:3.4,f:'gs',w:1200,c:W1,in:[105.4,106.0]});
-  txt('KIMBERLITE',{x:340,y:470,a:'l',s:10,f:'cin',w:1220,c:W1,in:[107.4,108.0]});
+  txt('FOUND IN THE HEART OF VOLCANIC ROCK CALLED',{x:351,y:277,a:'l',s:3.4,f:'gs',w:1200,c:W1,in:[105.4,106.0],out:[111.8,112.4]});
+  txt('KIMBERLITE',{x:340,y:470,a:'l',s:10,f:'cin',w:1220,c:W1,in:[107.4,108.0],out:[113.6,114.2]});
+  // page 14: a natural diamond was born (the stone turns to crystal behind it, then rises and fades)
+  txt('A NATURAL DIAMOND',{x:14,y:465,a:'l',s:9.5,f:'cin',w:1866,in:[114.9,115.4],out:[120.0,120.6]});
+  txt('WAS BORN',{x:725,y:637,a:'l',s:5,f:'gs',w:450,in:[115.6,116.4],out:[120.0,120.6]});
+  // page 15: only 20% (over the ring photo that opens from the left as a circle)
+  const tg=document.createElement('div'); tg.style.cssText='position:absolute;inset:0;z-index:3;pointer-events:none'; canvas.appendChild(tg);
+  // (the words "ONLY 20% / ARE REFINED ENOUGH FOR JEWELLERIES" are part of the ad picture itself, so they are clipped by the circle with it)
+  // ===== the clip pages: three portrait clips with words, then the family film rises and fills the page =====
+  // Put the video files in assets/story and name them here (null = grey placeholder block).
+  const VIDS={c1:null,c2:'assets/story/legacy.mp4',c3:'assets/story/carrying.mp4',film:null}, slots=[];
+  function vslot(key,x,w,tin,tout,bg){
+    const d=document.createElement('div'); d.style.cssText='position:absolute;z-index:2;overflow:hidden;opacity:0;pointer-events:none;top:0;height:100%;left:'+px(x)+';width:'+px(w)+';background:'+bg;
+    let v=null; if(VIDS[key]){ v=document.createElement('video'); v.src=VIDS[key]; v.muted=true; v.loop=true; v.playsInline=true; v.preload='auto'; v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover'; d.appendChild(v); }
+    canvas.appendChild(d); const o={el:d,v,tin,tout}; slots.push(o); return o; }
+  vslot('c1',238,465,[127.4,128.2],[130.2,130.8],'#46343d');
+  txt('IT BECOMES A',{x:815,y:262,a:'l',s:4,f:'gs',w:483,in:[127.8,128.4],out:[130.2,130.8]});
+  txt('SYMBOL',{x:820,y:397,a:'l',s:9,f:'cin',w:650,in:[128.0,128.6],out:[130.2,130.8]});
+  txt('OF LOVE',{x:822,y:558,a:'l',s:9,f:'cin',w:690,in:[128.2,128.8],out:[130.2,130.8]});
+  vslot('c2',1045,619,[131.0,131.8],[133.8,134.4],'#5a4a3c');
+  txt('A LEGACY',{x:118,y:400,a:'l',s:9,f:'cin',w:818,in:[131.4,132.0],out:[133.8,134.4]});
+  txt('PASSED DOWN',{x:405,y:566,a:'l',s:5,f:'gs',w:527,in:[131.7,132.3],out:[133.8,134.4]});
+  vslot('c3',237,619,[134.6,135.4],[137.2,137.8],'#4d3a33');   // autoplays from the start each time the page comes in
+  txt('CARRYING',{x:975,y:308,a:'l',s:9,f:'cin',w:870,in:[135.0,135.6],out:[137.2,137.8]});
+  txt('STORIES',{x:975,y:507,a:'l',s:9,f:'cin',w:630,in:[135.2,135.8],out:[137.2,137.8]});
+  txt('ACROSS GENERATIONS',{x:968,y:650,a:'l',s:4,f:'gs',w:805,in:[135.4,136.0],out:[137.2,137.8]});
+  const film=vslot('film',0,1900,[138.6,138.8],null,'#2d2227'); film.film=true;
+  txt('A TIMELESS LOVE',{x:950,y:355,a:'c',s:4.6,f:'cin',w:870,c:'#fff',in:[142.0,142.8]});
+  txt('DIAMONDS BORN FROM THE EARTH',{x:950,y:444,a:'c',s:2.2,f:'jo',ls:'.06em',w:700,c:'rgba(255,255,255,.9)',in:[142.2,143.0]});
+  txt('<span style="border-bottom:1.5px solid #fff;padding-bottom:.35cqw">Watch full story</span>',{x:950,y:857,a:'c',s:2.6,f:'jo',c:'#fff',in:[142.6,143.2]});
+  function pagesUpdate(T){
+    slots.forEach(o=>{
+      const ai=lerp(T,o.tin[0],o.tin[1]), a=ai*(1-(o.tout?lerp(T,o.tout[0],o.tout[1]):0));
+      o.el.style.opacity=a.toFixed(3);
+      if(o.film){ const f=lin(T,[[138.6,910,823],[139.4,637,823],[140.4,87,823],[141.4,87,823],[142.4,0,910]]); o.el.style.top=py(f[0]); o.el.style.height=py(f[1]); }
+      else o.el.style.transform='translateY('+((1-ai)*3).toFixed(2)+'cqw)';
+      if(o.v&&o.scrub){ const q=lerp(T,o.scrub[0],o.scrub[1])*o.scrub[2]; if(!o.v.paused) o.v.pause(); if(Math.abs(o.v.currentTime-q)>0.02) o.v.currentTime=q; }
+      else if(o.v){ if(a>0.01){ if(!o.on){ o.on=true; o.v.currentTime=0; } if(o.v.paused) o.v.play().catch(()=>{}); } else { o.on=false; if(!o.v.paused) o.v.pause(); } }   // each time the page comes in, its clip starts from the beginning
+    });
+  }
   // the font is not always ready when the page is built: fit every sized line to its target width once the fonts are in
   const fitAll=()=>{ const u=canvas.offsetWidth/1900; if(!u) return; fits.forEach(o=>{ const cur=o.d.offsetWidth/u; if(cur>1) o.d.style.fontSize=(parseFloat(o.d.style.fontSize)*o.w/cur).toFixed(4)+'cqw'; }); };
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitAll); window.addEventListener('load',()=>{ fitAll(); setTimeout(fitAll,600); }); window.addEventListener('resize',()=>setTimeout(fitAll,50));
@@ -314,6 +350,7 @@
   // 'setting' is the empty setting taken from the design frame (ref px 690,628, 520x282); 'stone' is the loose diamond (aspect 1914:1312).
   const setting=document.createElement('div'); setting.style.cssText='position:absolute;z-index:2;opacity:0;pointer-events:none;left:'+px(690)+';top:'+py(628)+';width:'+px(520)+';height:'+py(282);
   const sgi=new Image(); sgi.alt=''; sgi.src=IMG.setting; sgi.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
+  { const g='linear-gradient(to bottom,#000 0,#000 58%,transparent 100%)'; setting.style.webkitMaskImage=g; setting.style.maskImage=g; }   // its lower edge dissolves into the real ring below instead of ending in a line
   setting.appendChild(sgi); canvas.appendChild(setting);
   const stone=document.createElement('div'); stone.style.cssText='position:absolute;z-index:4;opacity:0;pointer-events:none';
   const sti=new Image(); sti.alt=''; sti.src=IMG.stone; sti.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';
@@ -357,7 +394,12 @@
     let d=''; for(let i=0;i<tips.length;i++){ const A=tips[i], B=tips[(i+1)%tips.length], a2=(i===tips.length-1)?B[0]+360:B[0], mid=(A[0]+a2)/2, v=P(mid,(A[1]+B[1])/2*0.34), p=P(A[0],A[1]), q=P(a2,B[1]);
       d+=(i?'':'M'+p[0].toFixed(1)+' '+p[1].toFixed(1))+' Q'+v[0].toFixed(1)+' '+v[1].toFixed(1)+' '+q[0].toFixed(1)+' '+q[1].toFixed(1); }
     burst.setAttribute('d',d+'Z'); }
-  svg.appendChild(burst); canvas.appendChild(svg);
+  const burst2=burst.cloneNode(); svg.appendChild(burst); svg.appendChild(burst2); canvas.appendChild(svg);
+  // the kimberlite stone: the same rotating stone as the earth pages, in the page canvas so it lies over the word
+  // the ring photo opens from the left edge as a growing circle (clip-path), under the words
+  const pw=document.createElement('div'); pw.style.cssText='position:absolute;inset:0;opacity:0;pointer-events:none'; fx.appendChild(pw);
+  const pimg=new Image(); pimg.alt=''; pimg.src=IMG.rings; pimg.style.cssText='position:absolute;display:block;max-width:none'; pw.appendChild(pimg);
+  const kc=document.createElement('canvas'); kc.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none'; canvas.appendChild(kc);
 
   // value-noise textures: clouds on the planet, glowing veins for the lava
   function mkNoise(sz,seed,color){ const c=document.createElement('canvas'); c.width=c.height=sz; const x=c.getContext('2d'), id=x.createImageData(sz,sz); let st=seed; const rnd=()=>{ st=(st*1664525+1013904223)>>>0; return st/4294967296; };
@@ -366,18 +408,19 @@
     for(let y=0;y<sz;y++) for(let x2=0;x2<sz;x2++){ let v=0; for(const o of oct){ const fx2=x2/sz*o.n, fy=y/sz*o.n, ix=fx2|0, iy=fy|0, tx=sm(fx2-ix), ty=sm(fy-iy), w=o.n+1; const a=o.g[iy*w+ix], b=o.g[iy*w+ix+1], c2=o.g[(iy+1)*w+ix], d=o.g[(iy+1)*w+ix+1]; v+=o.a*((a+(b-a)*tx)*(1-ty)+(c2+(d-c2)*tx)*ty); }
       const col=color(Math.min(1,v)); const i=(y*sz+x2)*4; id.data[i]=col[0]; id.data[i+1]=col[1]; id.data[i+2]=col[2]; id.data[i+3]=col[3]; }
     x.putImageData(id,0,0); return c; }
-  // the stone: a wrapped texture turning inside the real silhouette
-  const rockImg=new Image(), rockTex=document.createElement('canvas'), rk=document.createElement('canvas'); let rockReady=false;
-  let rockAR=1; rockImg.onload=()=>{ const iw=rockImg.naturalWidth, ih=rockImg.naturalHeight, sx=Math.round(iw*.22), sy=Math.round(ih*.2), sw=Math.round(iw*.55), sh=Math.round(ih*.6); rockAR=ih/iw;
-    rockTex.width=sw*2; rockTex.height=sh; const t=rockTex.getContext('2d'); t.drawImage(rockImg,sx,sy,sw,sh,0,0,sw,sh); t.save(); t.translate(sw*2,0); t.scale(-1,1); t.drawImage(rockImg,sx,sy,sw,sh,0,0,sw,sh); t.restore(); rockReady=true; };
-  rockImg.src=IMG.rock;
-  function drawRock(g,x,y,sw,alpha,rot){
+  // the stone: the frames of its rendered full turn (assets/story/rock_sprite.webp, built by build-rock.js; spaced by how much the picture changes, so the turn looks even), played round and round in one direction with a cross-fade between neighbours
+  const rockImg=new Image(), rk=document.createElement('canvas'); let rockReady=false;
+  const RS={cw:360,ch:312,cols:10,n:110,p:[0,0.00556,0.01107,0.01743,0.02299,0.02845,0.03392,0.04043,0.04589,0.05141,0.05693,0.06338,0.06892,0.07456,0.08012,0.08659,0.0921,0.09767,0.10308,0.10953,0.11516,0.12086,0.12669,0.13381,0.14008,0.14644,0.15286,0.16119,0.16779,0.17436,0.18109,0.19002,0.19711,0.2043,0.21168,0.22153,0.22901,0.23643,0.24393,0.25454,0.26204,0.26964,0.2772,0.28773,0.29588,0.30424,0.31288,0.32449,0.33302,0.34179,0.3505,0.3634,0.37294,0.38257,0.39241,0.40688,0.41704,0.42764,0.43849,0.45376,0.46473,0.47585,0.4874,0.50391,0.51662,0.52959,0.5421,0.55882,0.57117,0.58343,0.59567,0.61201,0.62402,0.63592,0.64733,0.66273,0.6743,0.68626,0.69814,0.71239,0.72281,0.73317,0.7435,0.75695,0.76692,0.77621,0.78537,0.79783,0.80713,0.81658,0.82607,0.83826,0.8472,0.85573,0.86434,0.87559,0.88387,0.89212,0.90024,0.91074,0.91852,0.92624,0.93384,0.94409,0.95156,0.95893,0.96622,0.97572,0.98285,0.99003]}, rockAR=RS.ch/RS.cw; rockImg.onload=()=>{ rockReady=true; }; rockImg.src=IMG.rockspr;
+  function drawRock(g,x,y,sw,alpha,ph){
     if(!rockReady||alpha<=0.003) return; const w=Math.max(4,Math.round(325*sw)), h=Math.max(4,Math.round(325*sw*rockAR));
     if(rk.width!==w||rk.height!==h){ rk.width=w; rk.height=h; }   // reuse the buffer instead of reallocating it every frame
-    const r=rk.getContext('2d'), TW=rockTex.width, TH=rockTex.height; r.globalCompositeOperation='source-over'; r.clearRect(0,0,w,h);
-    for(let i=0;i<w;i++){ const xn=((i+.5)/w)*2-1, ph=Math.asin(Math.max(-.97,Math.min(.97,xn))), sx=((((ph+rot)/(2*Math.PI))%1)+1)%1*TW; r.drawImage(rockTex,Math.min(TW-1,sx|0),0,1,TH,i,0,1,h); }
-    r.globalCompositeOperation='source-atop'; const gr=r.createLinearGradient(0,0,w,0); gr.addColorStop(0,'rgba(0,0,0,.7)'); gr.addColorStop(.28,'rgba(0,0,0,0)'); gr.addColorStop(.72,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,.78)'); r.fillStyle=gr; r.fillRect(0,0,w,h);
-    r.globalCompositeOperation='destination-in'; r.drawImage(rockImg,0,0,w,h);
+    const r=rk.getContext('2d'); r.globalCompositeOperation='source-over'; r.clearRect(0,0,w,h);
+    // ph is in turns: the frames cover one full turn and the last one leads back into the first, so the stone just keeps spinning one way
+    // RS.p says when each frame comes up in one turn: half by how far the picture moves there (steady apparent speed), half evenly (so no single frame hangs long enough to read as a dissolve)
+    const t=((ph%1)+1)%1, P=RS.p; let lo=0, hi=RS.n; while(hi-lo>1){ const m=(lo+hi)>>1; if(P[m]<=t) lo=m; else hi=m; }
+    const i0=lo, f=(t-P[i0])/((i0+1<RS.n?P[i0+1]:1)-P[i0]);
+    const cell=i=>r.drawImage(rockImg,(i%RS.cols)*RS.cw,Math.floor(i/RS.cols)*RS.ch,RS.cw,RS.ch,0,0,w,h);
+    cell(i0); if(f>0.004){ r.globalAlpha=f; cell((i0+1)%RS.n); r.globalAlpha=1; }
     g.globalAlpha=alpha; g.drawImage(rk,x-w/2,y-h/2); g.globalAlpha=1; }
   // The earth: your globe photo (tinted) with your lava ring over it. The hot lava has a shimmer that travels on its own.
   const eImg=new Image(), lImg=new Image(), gImg=new Image(); eImg.src=IMG.earth; lImg.src=IMG.lava; gImg.src=IMG.lavaglow;
@@ -444,29 +487,79 @@
     drawEarth(g,ox+ex*u,oy+ey*u,u*z,tm,ea);
     // dashed circles around the earth
     [[278,83.0,83.4],[556,84.0,84.6],[833,84.8,85.6],[1110,84.8,85.6]].forEach(([r,a,b],i)=>{ const al=lerp(T,a,b)*exit; if(al<=0) return; g.save(); g.translate(ox+ex*u,oy+ey*u); g.rotate(tm*(i%2?-0.03:0.03)); g.globalAlpha=al*0.75; g.strokeStyle='#b0487d'; g.lineWidth=Math.max(1.5,2.6*u*z); g.setLineDash([16*u*z,20*u*z]); g.beginPath(); g.arc(0,0,r*u*z,0,Math.PI*2); g.stroke(); g.restore(); });
-    drawRock(g,ox+(ex+7*z)*u,oy+(ey-3*z)*u,rs*u,ra,tm*0.25+T*0.12);   // slow turn: about one full turn every 25 s, plus a little with the scroll
+    drawRock(g,ox+(ex+7*z)*u,oy+(ey-3*z)*u,rs*u,ra,tm/9);   // one full turn about every 9 s, steady, independent of scroll speed/direction
+  }
+  // the kimberlite stone: a rough stone that turns into a crystal (assets/story/kim_sprite.webp, 77 frames keyed from the green-screen video by
+  // build-kimberlite.js). It appears as a ghost, turns solid, then the frames play along the key frames (KF), cross-fading neighbours; then it
+  // shrinks, rises and fades slowly (KA, KP), and comes back small at the top over the ring photo before it leaves for good.
+  const KS={cw:380,ch:296,cols:10,n:77}, kimImg=new Image(), kb=document.createElement('canvas'); let kimT=T0, kimBlank=false, kimReady=false;
+  kimImg.onload=()=>{ kimReady=true; drawKim(); }; kimImg.src=IMG.kimspr;
+  const lin=(T,K)=>{ if(T<=K[0][0]) return K[0].slice(1); for(let i=0;i<K.length-1;i++) if(T<K[i+1][0]){ const t=(T-K[i][0])/(K[i+1][0]-K[i][0]); return K[i].slice(1).map((v,j)=>v+(K[i+1][j+1]-v)*t); } return K[K.length-1].slice(1); };
+  const KF=[[111.6,0],[112.6,.07],[113.4,.2],[114.2,.34],[114.8,.45],[115.4,.58],[116.2,.6],[116.8,.72],[117.6,.97],[118.0,1]];
+  const KA=[[117.6,1],[118.2,.6],[119.0,.35],[119.8,0],[121.0,0],[121.6,1],[122.4,1],[123.2,0]];
+  const KP=[[117.6,962,503,410],[118.2,955,455,380],[119.0,952,193,190]];
+  function drawKim(){
+    kc.style.zIndex=kimT<114.2?4:2;   // in front of the word at first, behind the new words afterwards
+    const al=kimT<117.6?0.45*lerp(kimT,110.2,110.8)+0.55*ease3(lerp(kimT,110.8,111.6)):lin(kimT,KA)[0];
+    const on=kimT>=110.0&&kimReady&&al>0.003, cr=canvas.getBoundingClientRect(), d=Math.min(window.devicePixelRatio||1,1.5), w=Math.round(cr.width*d), h=Math.round(cr.height*d);
+    if(!on&&kimBlank&&kc.width===w&&kc.height===h) return;
+    if(kc.width!==w||kc.height!==h){ kc.width=w; kc.height=h; }
+    const g=kc.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,w,h); kimBlank=!on; if(!on) return;
+    const u=w/1900, sc=0.94+0.06*ease3(lerp(kimT,110.2,111.6)), P=lin(kimT,KP);
+    const dw=Math.round(P[2]*u*sc), dh=Math.round(dw*KS.ch/KS.cw);
+    if(kb.width!==dw||kb.height!==dh){ kb.width=dw; kb.height=dh; }
+    const r=kb.getContext('2d'); r.globalCompositeOperation='source-over'; r.clearRect(0,0,dw,dh);
+    const F=lin(kimT,KF)[0]*(KS.n-1), i0=Math.min(KS.n-2,Math.floor(F)), f=F-i0;
+    const cell=(i,a)=>{ r.globalAlpha=a; r.drawImage(kimImg,(i%KS.cols)*KS.cw,Math.floor(i/KS.cols)*KS.ch,KS.cw,KS.ch,0,0,dw,dh); };
+    cell(i0,1-f); if(f>0.004){ r.globalCompositeOperation='lighter'; cell(i0+1,f); }   // premultiplied blend: never see-through where both frames have stone
+    r.globalAlpha=1; r.globalCompositeOperation='source-over';
+    g.globalAlpha=al; g.drawImage(kb,P[0]*u-dw/2,P[1]*u-dh/2); g.globalAlpha=1;
+  }
+  // the ring photo circle: centre and radius in reference px (1900x910), eased between key times
+  const PC=[[117.4,30,295,170],[119.0,30,295,190],[120.4,150,460,390],[121.3,800,880,872],[122.5,760,900,1180],[123.4,780,900,1300],[124.0,780,900,1300],[124.8,-240,900,1300],[125.6,-75,340,300],[126.2,-300,340,120]];
+  function photoUpdate(T){
+    const op=lerp(T,117.4,119.0); if(op<=0){ pw.style.opacity=0; return; }
+    const cr=canvas.getBoundingClientRect(), sr=fx.getBoundingClientRect(), u=cr.width/1900, ox=cr.left-sr.left, oy=cr.top-sr.top;
+    let i=0; while(i<PC.length-2&&T>PC[i+1][0]) i++;
+    const e=ease3(lerp(T,PC[i][0],PC[i+1][0])), A=PC[i], B=PC[i+1], c=[1,2,3].map(j=>A[j]+(B[j]-A[j])*e);
+    pimg.style.left=ox+'px'; pimg.style.top=oy+'px'; pimg.style.width=cr.width+'px'; pimg.style.height=cr.height+'px';
+    pw.style.clipPath='circle('+(c[2]*u).toFixed(1)+'px at '+(ox+c[0]*u).toFixed(1)+'px '+(oy+c[1]*u).toFixed(1)+'px)'; pw.style.opacity=(op*(1-lerp(T,126.0,126.3))).toFixed(3);
+    tg.style.clipPath='circle('+(c[2]*u).toFixed(1)+'px at '+(c[0]*u).toFixed(1)+'px '+(c[1]*u).toFixed(1)+'px)';
   }
   function sceneLoop(){ sceneRaf=0; drawScene(curT,performance.now()/1000); if(sceneOn(curT)) sceneRaf=requestAnimationFrame(sceneLoop); }
   function sceneUpdate(T){
     curT=T; const cr=canvas.getBoundingClientRect(), sr=fx.getBoundingClientRect(), u=cr.width/1900, ox=cr.left-sr.left, W=fx.clientWidth;
     // background: dark -> lighter at the bottom, then to pink for kimberlite
     const bt=ease3(lerp(T,104.0,105.0)), c1=mixc([57,15,32],[131,60,88],bt), c2=mixc([123,58,87],[255,186,214],bt), p=55*(1-bt);
-    bg2.style.background='linear-gradient(rgb('+c1.join(',')+') 0%,rgb('+c1.join(',')+') '+p.toFixed(1)+'%,rgb('+c2.join(',')+') 100%)'; bg2.style.opacity=lerp(T,81.4,82.2).toFixed(3);
+    const pk=ease3(lerp(T,113.6,114.4)), pw2=ease3(lerp(T,125.6,126.6)), d1=mixc(mixc(c1,[255,186,214],pk),[255,255,255],pw2), d2=mixc(mixc(c2,[255,252,254],pk),[255,255,255],pw2);
+    bg2.style.background='linear-gradient(rgb('+d1.join(',')+') 0%,rgb('+d1.join(',')+') '+p.toFixed(1)+'%,rgb('+d2.join(',')+') '+(100-32*pk).toFixed(1)+'%,rgb('+d2.join(',')+') 100%)'; bg2.style.opacity=lerp(T,81.4,82.2).toFixed(3);
     // mauve panel: slides in from the right, swaps to the left side, leaves
     const L=kf(T,[[87.6,1900],[88.4,855],[96.2,855],[96.9,1960],[96.91,-400],[102.6,-400],[103.6,-2200]]), R=kf(T,[[87.6,1960],[96.9,1960],[96.91,-400],[97.8,1320],[102.6,1320],[103.6,-700]]);   // old panel leaves right as the globe comes to the centre, then a new one slides in from the left
     mauve.style.left=(ox+L*u).toFixed(1)+'px'; mauve.style.width=Math.max(0,(R>=1900?W+80:ox+R*u)-(ox+L*u)).toFixed(1)+'px';
     zg.style.transform='scale('+(1+0.23*ease3(lerp(T,85.4,86.4))).toFixed(4)+')';
-    const bo=lerp(T,106.4,107.4); burst.setAttribute('stroke-dasharray','1000'); burst.setAttribute('stroke-dashoffset',(1000*(1-bo)).toFixed(1)); burst.style.opacity=Math.min(1,bo*3).toFixed(3);
+    // kimberlite: the burst zooms in from small (fading in) together with the word, then swells past the page edges and fades to a faint trace
+    const bo=lerp(T,107.4,108.0), bg=ease3(lerp(T,107.4,108.4)), bz=ease3(lerp(T,108.4,110.2));
+    const bs=(0.5+0.5*bg)*(1+0.95*bz)*Math.pow(5,lerp(T,110.2,114.6)), bw=(0.9+2.2*bg+1.5*bz)/bs, ba=(0.18+0.22*bg)*(1-0.62*bz);
+    burst.setAttribute('transform','translate(950 455) scale('+bs.toFixed(4)+') translate(-950 -455)'); burst.setAttribute('stroke-width',bw.toFixed(3));
+    burst.setAttribute('stroke','rgba(255,255,255,'+ba.toFixed(3)+')'); burst.removeAttribute('stroke-dasharray'); burst.removeAttribute('stroke-dashoffset'); burst.style.opacity=(bo*(1-lerp(T,114.2,114.7))).toFixed(3);
+    // once the stone has landed, a small outline draws again behind it
+    const b2=ease3(lerp(T,111.9,112.9)), bz2=ease3(lerp(T,112.9,113.8)), s2=(0.5+0.02*b2)*(1+1.25*bz2)*Math.pow(8,lerp(T,113.8,115.4)), a2=(0.3+0.1*bz2)*(1-lerp(T,115.1,115.5));
+    burst2.setAttribute('transform','translate(950 455) scale('+s2.toFixed(4)+') translate(-950 -455)'); burst2.setAttribute('stroke-width',((0.9+1.8*bz2)/s2).toFixed(3));
+    burst2.setAttribute('stroke','rgba(255,255,255,'+a2.toFixed(3)+')'); burst2.setAttribute('stroke-dasharray','1000'); burst2.setAttribute('stroke-dashoffset',(1000*(1-b2)).toFixed(1)); burst2.style.opacity=Math.min(1,b2*3).toFixed(3); photoUpdate(T);
+    kimT=T; drawKim();
     if(sceneOn(T)){ if(!sceneRaf) sceneRaf=requestAnimationFrame(sceneLoop); } else if(!sceneRaf) drawScene(T,0);
   }
 
   // Draw the whole story at recording time T.
   let ringSmall=null, panelOn=null;
   function playStory(T){
+    pagesUpdate(T);
     els.forEach(o=>{
       if(o.type==='t'){
         const ain=lerp(T,o.in[0],o.in[1]), aout=o.out?lerp(T,o.out[0],o.out[1]):0;
         let a=ain*(1-aout); if(o.back) a=Math.max(a,lerp(T,o.back[0],o.back[1]));
+        if(o.gone) a*=1-lerp(T,o.gone[0],o.gone[1]);
+        if(o.ret) a=Math.max(a,lerp(T,o.ret[0],o.ret[1]));
         o.el.style.opacity=a.toFixed(3);
         o.el.style.translate=(o.sl?((1-ain)*o.sl).toFixed(2):0)+'cqw '+((1-ain)*2).toFixed(2)+'cqw';
       } else {
@@ -490,9 +583,11 @@
       const top=43+318*s+(1-rise)*(940-(43+318*1.44));         // rising from below the bottom edge
       ring.style.transition='none';
       ring.style.left=px(950-241*s); ring.style.top=py(top); ring.style.width=px(482*s); ring.style.height=py(628*s);
-      ring.style.opacity=(1-lerp(T,48.8,49.1)).toFixed(3);
+      // the crown (diamond + prongs) hands over to the empty setting; the rest of the ring below it stays until the setting goes
+      ring.style.opacity=(1-lerp(T,50.6,51.0)).toFixed(3);
+      { const m=(1-lerp(T,48.8,49.1)).toFixed(3), g='linear-gradient(to bottom,rgba(0,0,0,'+m+') 0,rgba(0,0,0,'+m+') 19%,#000 29.5%)'; ring.style.webkitMaskImage=g; ring.style.maskImage=g; }
     }
-    if(T<45.4) ring.style.transition='';
+    if(T<45.4){ ring.style.transition=''; ring.style.webkitMaskImage='none'; ring.style.maskImage='none'; }
     // the empty setting replaces the ring while the diamond lifts out
     setting.style.opacity=(lerp(T,48.8,49.1)*(1-lerp(T,50.6,51.0))).toFixed(3);
     // the diamond: starts in the ring, lifts out, fills the screen, returns, then shrinks and settles in the middle
@@ -555,7 +650,7 @@
       const edge=p1*part+p2*(SH-part);
       wine.style.transform='translateY('+(edge-SH+p3*SH).toFixed(1)+'px)';
       // header: white on the wine panel, dark again once it has gone, white for good once the diamond has become a stone
-      const hw=Math.max(p1*(1-p3),lerp(T,76.9,77.3)), mix=(a,b)=>Math.round(a+(b-a)*hw);
+      const hw=Math.max(p1*(1-p3),lerp(T,76.9,77.3))*(1-Math.max(ease3(lerp(T,113.8,114.4))*(1-ease3(lerp(T,119.0,119.6))),ease3(lerp(T,124.9,125.5))*(1-ease3(lerp(T,139.8,140.4))))), mix=(a,b)=>Math.round(a+(b-a)*hw);
       hdr.forEach(h=>{ h.style.color='rgb('+mix(93,255)+','+mix(43,255)+','+mix(59,255)+')'; });
     }
     // grey panel: slides in from the right edge (T 32.4-33.2), grows to the full screen (37.0-37.9), then slides out to the left (38.4-39.2)
@@ -579,12 +674,25 @@
 
   const story=document.getElementById('story');
   const prog=el=>{const r=el.getBoundingClientRect();return clamp(-r.top/(el.offsetHeight-innerHeight),0,1)};
-  // Scroll budget (in screens): hero 400, crossfade 60, chapter 1811  ->  total 2271
-  const H_END=400/2271, FADE=60/2271;
+  // Scroll budget (in screens): hero 1200 (3x), crossfade 180 (3x), chapter 12013 (84 per recording second)  ->  total 13393
+  const H_END=1200/13393, FADE=180/13393;
   let tick=false;
   const ease=t=>t*t*(3-2*t);
+  // Scrub smoothing: the page scrolls normally, but what you see eases toward the scroll position (about 0.4 s to catch up),
+  // so a hard flick glides instead of jumping. prefers-reduced-motion turns it off.
+  let target=0, smoothP=null, smoothOn=false, smoothLast=0;
   function update(){
-    const P=prog(story);
+    target=prog(story); tick=false; if(smoothP===null) smoothP=target;
+    if(!smoothOn){ smoothOn=true; smoothLast=performance.now(); requestAnimationFrame(smoothStep); }
+  }
+  function smoothStep(now){
+    const dt=Math.min((now-smoothLast)/1000||0.016,0.1); smoothLast=now;
+    smoothP+=(target-smoothP)*(calm?1:1-Math.exp(-dt/0.4));
+    if(Math.abs(target-smoothP)<0.000004) smoothP=target;
+    render(smoothP);
+    if(smoothP!==target) requestAnimationFrame(smoothStep); else smoothOn=false;
+  }
+  function render(P){
     const hp0=clamp(P/H_END,0,1);
     const hp=clamp((hp0-0.1)/0.9,0,1);             // hero progress after the lift-off; used for the sharp-ring handoff
 
@@ -613,7 +721,6 @@
     // chapter scenes
     const cp=clamp((P-H_END-FADE)/(1-H_END-FADE),0,1);
     playStory(T0+cp*(T1-T0));
-    tick=false;
   }
   addEventListener('scroll',()=>{if(!tick){requestAnimationFrame(update);tick=true}},{passive:true});
   addEventListener('resize',update);
