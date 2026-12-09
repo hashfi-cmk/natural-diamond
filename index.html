@@ -24,7 +24,7 @@
   .hl .k{font-family:Arial,Helvetica,sans-serif;font-weight:400;letter-spacing:.1445em;text-indent:.1445em;font-size:3.64cqw;line-height:1}
   .hl .ti{font-family:"Cinzel","Times New Roman",serif;letter-spacing:.03em;font-size:6.75cqw;line-height:1.05;margin-top:0}
   .hl .su{font-family:Arial,Helvetica,sans-serif;font-weight:400;font-size:1.395cqw;margin-top:-.06cqw}
-  .velvet{position:absolute;left:0;width:100%;overflow:hidden;will-change:transform}
+  .velvet{position:absolute;left:0;width:100%;will-change:transform;clip-path:inset(0 0 -200vh 0)}   /* not clipped to the canvas: the box runs on down to the bottom edge of the screen (the stage clips it), whatever the window shape */
   .velvet img{position:absolute;display:block;max-width:none;width:125%;left:-12%;top:0}
   .shadow{position:absolute;pointer-events:none;background:radial-gradient(ellipse at center,rgba(20,0,10,.55) 0%,rgba(20,0,10,.25) 45%,rgba(20,0,10,0) 70%)}
   .ringc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -63,11 +63,11 @@
 (function(){
   // Every image is declared once here so the standalone build can embed it once.
   const IMG={
-    velvet:'assets/6.webp',
+    velvet:'assets/ringbox.webp',
     ring:'assets/21.webp',
     setting:'assets/story/setting.webp', stone:'assets/story/stone.webp', bronto:'assets/story/bronto.webp', rockspr:'assets/story/rock_sprite.webp', kimspr:'assets/story/kim_sprite.webp', rings:'assets/story/rings.webp', earth:'assets/story/earth.webp', lava:'assets/story/lava.webp', lavaglow:'assets/story/lavaglow.webp', rock:'assets/story/rock.webp', rockL:'assets/story/rockL.webp', rockR:'assets/story/rockR.webp',
     p_A1:'assets/story/A1.webp', p_A2:'assets/story/A2.webp', p_A4:'assets/story/A4.webp', p_A5:'assets/story/A5.webp', p_G:'assets/story/G.webp', p_F:'assets/story/F.webp', p_W:'assets/story/W.webp', p_Pa:'assets/story/Pa.webp', p_Pb:'assets/story/Pb.webp', p_Pc:'assets/story/Pc.webp', p_GS:'assets/story/GS.webp', p_TW:'assets/story/TW.webp', p_TR:'assets/story/TR.webp', p_BN:'assets/story/BN.webp',
-    ringSprite:'assets/ring_sprite.webp', shadow:'assets/ring_shadow.png'
+    ringStory:'assets/story/ring_story.webp', ringStoryEmpty:'assets/story/ring_story_empty.webp', ringFront:'assets/story/ring_front.webp', ringSprite:'assets/ring_sprite.webp', shadow:'assets/ring_shadow.png'
   };
   const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
   const px=v=>(v/19)+'%', py=v=>(v/9.1)+'%';
@@ -83,7 +83,7 @@
   // Velvet pedestal (slides away as the ring lifts)
   // Placed to match the 2000x950 design frame: the 2000px-wide cushion asset at 1.2213 ref px per asset px,
   // asset origin at ref (-247.3, 569.5). The container top is the asset's top row.
-  const vel=document.createElement('div'); vel.className='velvet'; vel.style.top=py(569.5); vel.style.height=py(340.5);
+  const vel=document.createElement('div'); vel.className='velvet'; vel.style.top=py(569.5); vel.style.height=py(2440);
   const vi=new Image(); vi.alt=''; vi.src=IMG.velvet; vi.style.width=(2000*1.2213/19)+'%'; vi.style.left=(-247.3/19)+'%';
   vel.appendChild(vi); hc.appendChild(vel);
 
@@ -343,7 +343,12 @@
   const RC={x:190,y:262,w:735,h:958}, RW=1125, RH=2000;
   ri.style.width=(RW/RC.w*100)+'%'; ri.style.height=(RH/RC.h*100)+'%';
   ri.style.left=(-RC.x/RC.w*100)+'%'; ri.style.top=(-RC.y/RC.h*100)+'%';
-  ring.appendChild(ri); canvas.appendChild(ring);
+  // the "whole story" page (T 45.4 on) uses its own ring photo, the one with the diamond in it; every other page keeps the first ring
+  const ri2=new Image(); ri2.alt='Ring'; ri2.src=IMG.ringStory; ri2.style.cssText='position:absolute;width:100%;height:104.85%;left:0;top:-0.94%;visibility:hidden'; let ringStoryOn=false;
+  const ri3=new Image(); ri3.alt='Ring'; ri3.src=IMG.ringStoryEmpty; ri3.style.cssText=ri2.style.cssText;   // the same photo, without the diamond (your frames share one geometry, so the prongs never change size)
+  ring.appendChild(ri); ring.appendChild(ri2); ring.appendChild(ri3); canvas.appendChild(ring);
+  // the front tip of the centre prong, drawn over the diamond while it is still seated (frame position in reference px at the end of the zoom)
+  const rf=document.createElement('img'); rf.alt=''; rf.src=IMG.ringFront; rf.style.cssText='position:absolute;z-index:5;pointer-events:none;opacity:0;display:block;left:'+px(905.2)+';top:'+py(670.5)+';width:'+px(87.7)+';height:'+py(113.1); canvas.appendChild(rf);
   const RP={ big:{x:706,y:158,w:482,h:628}, small:{x:755,y:150,w:385,h:502} };
 
   // The last pages: the ring rises from the bottom and zooms in, the diamond lifts out of its setting and grows to fill the screen.
@@ -572,12 +577,15 @@
     });
     // ring: small from "IT TOOK" on, big again for the shimmer page, then it leaves, rises from below, zooms in and gives up its stone
     if(T<45.4){
+      if(ringStoryOn){ ringStoryOn=false; ri2.style.visibility='hidden'; ri3.style.visibility='hidden'; ri.style.visibility='visible'; }
       const small=(T>=25.6&&T<39.6);
       if(small!==ringSmall){ ringSmall=small; const r=small?RP.small:RP.big;
         ring.style.left=px(r.x); ring.style.top=py(r.y); ring.style.width=px(r.w); ring.style.height=py(r.h); ring.classList.add('on'); }
       ring.style.opacity=T<43.4?1:1-lerp(T,43.4,44.0);
     } else {
       ringSmall=null;
+      if(!ringStoryOn){ ringStoryOn=true; ri.style.visibility='hidden'; }
+      { const emp=T>=48.9; ri2.style.visibility=emp?'hidden':'visible'; ri3.style.visibility=emp?'visible':'hidden'; }   // the diamond is in place by 48.9: swap to the empty ring
       const rise=ease3(lerp(T,45.4,46.8)), zoom=ease3(lerp(T,47.3,48.2));
       const s=1.44+(1.73-1.44)*zoom;                          // zoom about the top centre of the page, as in the design frames
       const top=43+318*s+(1-rise)*(940-(43+318*1.44));         // rising from below the bottom edge
@@ -585,19 +593,19 @@
       ring.style.left=px(950-241*s); ring.style.top=py(top); ring.style.width=px(482*s); ring.style.height=py(628*s);
       // the crown (diamond + prongs) hands over to the empty setting; the rest of the ring below it stays until the setting goes
       ring.style.opacity=(1-lerp(T,50.6,51.0)).toFixed(3);
-      { const m=(1-lerp(T,48.8,49.1)).toFixed(3), g='linear-gradient(to bottom,rgba(0,0,0,'+m+') 0,rgba(0,0,0,'+m+') 19%,#000 29.5%)'; ring.style.webkitMaskImage=g; ring.style.maskImage=g; }
     }
     if(T<45.4){ ring.style.transition=''; ring.style.webkitMaskImage='none'; ring.style.maskImage='none'; }
     // the empty setting replaces the ring while the diamond lifts out
-    setting.style.opacity=(lerp(T,48.8,49.1)*(1-lerp(T,50.6,51.0))).toFixed(3);
+    setting.style.opacity=0;   // the separate setting picture is retired: the empty ring now comes from the same photo
+    rf.style.opacity=(lerp(T,48.8,48.88)*(1-lerp(T,50.6,51.0))).toFixed(3);
     // the diamond: starts in the ring, lifts out, fills the screen, returns, then shrinks and settles in the middle
     {
-      const K=[[48.8,300,950,605],[50.0,367,948,253],[50.6,367,948,253],[51.4,367,948,192],[52.0,367,948,192],[52.8,213,950,333],[53.4,213,950,333],[54.4,213,950,394],[70.2,213,950,394],[71.4,135,1052,462],[73.0,135,1052,462],[73.9,213,955,345],[74.4,190,954,390],[999,190,954,390]];   // lift out -> rises a little (setting gone) -> shrinks as the header dips -> settles lower
+      const K=[[48.8,372.5,944.9,522.8],[50.0,367,948,253],[50.6,367,948,253],[51.4,367,948,192],[52.0,367,948,192],[52.8,213,950,333],[53.4,213,950,333],[54.4,213,950,394],[70.2,213,950,394],[71.4,135,1052,462],[73.0,135,1052,462],[73.9,213,955,345],[74.4,190,954,390],[999,190,954,390]];   // lift out -> rises a little (setting gone) -> shrinks as the header dips -> settles lower
       let j=0; while(j<K.length-2&&T>K[j+1][0]) j++;
       const e=ease3(lerp(T,K[j][0],K[j+1][0])), A=K[j], B=K[j+1];
       const w=A[1]+(B[1]-A[1])*e, cx=A[2]+(B[2]-A[2])*e, top=A[3]+(B[3]-A[3])*e, h=w*1312/1914;
       stone.style.left=px(cx-w/2); stone.style.top=py(top); stone.style.width=px(w); stone.style.height=py(h);
-      stone.style.opacity=(lerp(T,48.8,49.1)*(1-lerp(T,76.6,77.0))).toFixed(3);
+      stone.style.opacity=(lerp(T,48.8,48.88)*(1-lerp(T,76.6,77.0))).toFixed(3);
     }
     // the brontosaurus: image left edge goes 1900 -> -1650 between T 61.6 and 68.0 (head at x 1611 / 406 / -630 in the three frames)
     {
