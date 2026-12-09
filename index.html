@@ -583,7 +583,7 @@
     } else {
       ringSmall=null;
       if(!ringStoryOn){ ringStoryOn=true; ri.style.visibility='hidden'; }
-      { const emp=T>=48.9; ri2.style.visibility=emp?'hidden':'visible'; ri3.style.visibility=emp?'visible':'hidden'; }   // the diamond is in place by 48.9: swap to the empty ring
+      { const emp=T>=48.84; ri2.style.visibility=emp?'hidden':'visible'; ri3.style.visibility=emp?'visible':'hidden'; }   // the diamond is in place by 48.9: swap to the empty ring
       const rise=ease3(lerp(T,45.4,46.8)), zoom=ease3(lerp(T,47.3,48.2));
       const s=1.44+(1.73-1.44)*zoom;                          // zoom about the top centre of the page, as in the design frames
       const top=43+318*s+(1-rise)*(940-(43+318*1.44));         // rising from below the bottom edge
@@ -595,7 +595,7 @@
     if(T<45.4){ ring.style.transition=''; ring.style.webkitMaskImage='none'; ring.style.maskImage='none'; }
     // the empty setting replaces the ring while the diamond lifts out
     setting.style.opacity=0;   // the separate setting picture is retired: the empty ring now comes from the same photo
-    rf.style.opacity=(lerp(T,48.8,48.88)*(1-lerp(T,50.6,51.0))).toFixed(3);
+    rf.style.opacity=((T>=48.84?1:0)*(1-lerp(T,50.6,51.0))).toFixed(3);
     // the diamond: starts in the ring, lifts out, fills the screen, returns, then shrinks and settles in the middle
     {
       const K=[[48.8,372.5,944.9,522.8],[50.0,367,948,253],[50.6,367,948,253],[51.4,367,948,192],[52.0,367,948,192],[52.8,213,950,333],[53.4,213,950,333],[54.4,213,950,394],[70.2,213,950,394],[71.4,135,1052,462],[73.0,135,1052,462],[73.9,213,955,345],[74.4,190,954,390],[999,190,954,390]];   // lift out -> rises a little (setting gone) -> shrinks as the header dips -> settles lower
@@ -603,7 +603,7 @@
       const e=ease3(lerp(T,K[j][0],K[j+1][0])), A=K[j], B=K[j+1];
       const w=A[1]+(B[1]-A[1])*e, cx=A[2]+(B[2]-A[2])*e, top=A[3]+(B[3]-A[3])*e, h=w*1312/1914;
       stone.style.left=px(cx-w/2); stone.style.top=py(top); stone.style.width=px(w); stone.style.height=py(h);
-      stone.style.opacity=(lerp(T,48.8,48.88)*(1-lerp(T,76.6,77.0))).toFixed(3);
+      stone.style.opacity=((T>=48.84?1:0)*(1-lerp(T,76.6,77.0))).toFixed(3);   // appears in the same instant the ring's own diamond is swapped out, so the two are never on screen together
     }
     // the brontosaurus: image left edge goes 1900 -> -1650 between T 61.6 and 68.0 (head at x 1611 / 406 / -630 in the three frames)
     {
