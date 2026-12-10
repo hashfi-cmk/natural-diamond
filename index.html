@@ -634,7 +634,8 @@
       // rocks: halves fade in at the sides, close over the diamond (T 75.9-76.7), the whole stone takes over (76.4-76.9)
       const hin=lerp(T,75.2,75.7), cl=ease3(lerp(T,75.9,76.7)), hout=1-lerp(T,76.4,76.9);
       rockLd.style.left=px(728+72*cl); rockRd.style.left=px(985-65*cl);
-      rockLd.style.opacity=rockRd.style.opacity=(hin*(1-lerp(T,76.6,76.95))).toFixed(3);
+      // the halves are gone before the whole stone starts to appear, so the two are never drawn on top of each other (that overlap was the extra stone)
+      rockLd.style.opacity=rockRd.style.opacity=(hin*(1-lerp(T,76.0,76.2))).toFixed(3);
       rockLd.style.zIndex=(T<76.0?3:5);   // the right half lies over the diamond from the start, as in the frames
       rockW.style.opacity=(lerp(T,76.2,76.55)*(1-lerp(T,82.2,82.4))).toFixed(3);   // the whole stone comes up underneath the halves, then they dissolve away
       // pop-in: the stone grows once from 94% to full size as it appears (T 76.2-77.2); it never goes past 100%, so no bounce
